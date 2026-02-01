@@ -43,10 +43,8 @@ bool AccessControl::getUid(uint8_t index, uint8_t outUid[UID_LEN]) const {
 }
 
 bool AccessControl::addCard(const uint8_t uid[UID_LEN]) {
-  // Already exists?
   if (isAuthorized(uid)) return false;
 
-  // Space?
   if (_count >= MAX_CARDS) return false;
 
   for (uint8_t i = 0; i < MAX_CARDS; i++) {
