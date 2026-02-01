@@ -14,13 +14,10 @@ public:
 
   bool isAuthorized(const uint8_t uid[UID_LEN]) const;
 
-  // Adds if not exists and space available
   bool addCard(const uint8_t uid[UID_LEN]);
 
-  // Removes by UID match
   bool removeCard(const uint8_t uid[UID_LEN]);
 
-  // --- New: list/remove UI support ---
   uint8_t count() const;
   bool isUsed(uint8_t index) const;
   bool getUid(uint8_t index, uint8_t outUid[UID_LEN]) const;
