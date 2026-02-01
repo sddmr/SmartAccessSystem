@@ -11,7 +11,6 @@
 
 #include "AccessControl.h"
 
-// ---------------- PINS ----------------
 #define TFT_CS   15
 #define TFT_DC   2
 #define TFT_RST  4
@@ -26,19 +25,16 @@ static constexpr int PIN_SCK  = 18;
 static constexpr int PIN_MISO = 19;
 static constexpr int PIN_MOSI = 23;
 
-// Touch calibration (senin değerler)
 #define X_MIN 3657
 #define X_MAX 676
 #define Y_MIN 3455
 #define Y_MAX 569
 
-// ---------------- Objects ----------------
 Adafruit_ILI9341 tft(TFT_CS, TFT_DC, TFT_RST);
 XPT2046_Touchscreen ts(TOUCH_CS, TOUCH_IRQ);
 MFRC522 rfid(RFID_SS, RFID_RST);
 AccessControl accessCtrl;
 
-// ---------------- UI helpers ----------------
 struct Button { int x,y,w,h; const char* label; };
 
 static bool hit(const Button& b, int x, int y){
@@ -56,7 +52,6 @@ static void uidToHex(const uint8_t uid[4], char out[12]){
   out[k]=0;
 }
 
-// ---------------- Theme ----------------
 static uint16_t C_BG, C_BG2, C_CARD, C_CARD2, C_ACC, C_MINT, C_TEXT, C_SUB, C_STROKE, C_BAD;
 
 static uint16_t blend565(uint16_t a, uint16_t b, uint8_t t){
@@ -83,9 +78,8 @@ static void initTheme(){
 
   C_ACC    = tft.color565(56, 189, 248);
 
-  // ✅ Daha canlı ama neon değil:
-  C_MINT   = tft.color565(52, 211, 153);   // soft canlı yeşil
-  C_BAD    = tft.color565(239, 68, 68);    // soft canlı kırmızı
+  C_MINT   = tft.color565(52, 211, 153);   
+  C_BAD    = tft.color565(239, 68, 68);    
 
   C_TEXT   = tft.color565(226, 232, 240);
   C_SUB    = tft.color565(148, 163, 184);
@@ -151,7 +145,6 @@ static void drawBackIcon(){
   tft.fillRect(cx+10, cy-2, 12, 4, C_TEXT);
 }
 
-// ---------------- Touch ----------------
 static bool readTouch(int &x, int &y){
   if(!ts.touched()) return false;
   TS_Point p = ts.getPoint();
@@ -164,7 +157,6 @@ static bool readTouch(int &x, int &y){
   return true;
 }
 
-// ---------------- Logs (last 10) ----------------
 struct LogItem { char uid[12]; bool granted; };
 static LogItem logs[10];
 static uint8_t logCount = 0;
@@ -182,9 +174,8 @@ static void pushLog(const uint8_t uid[4], bool granted){
   }
 }
 
-// ---------------- App State ----------------
 enum Screen { SCR_MENU, SCR_PIN, SCR_ADMIN, SCR_SCAN, SCR_ADD, SCR_REMOVE, SCR_LOGS, SCR_RESULT };
-static Screen screen = SCR_SCAN;                 // ✅ açılış default
+static Screen screen = SCR_SCAN;                 
 static Screen returnAfterResult = SCR_SCAN;
 
 static const char* ADMIN_PIN = "1234";
@@ -193,24 +184,20 @@ static uint8_t pinLen = 0;
 
 static unsigned long resultUntil = 0;
 
-// Secret triple tap
 static uint8_t titleTapCount = 0;
 static unsigned long titleTapWindowStart = 0;
 
-// ---------------- Buttons ----------------
 static Button bScan   = {52,  82, 216, 48, "SCAN CARD"};
 static Button bLogs   = {52, 142, 216, 48, "LOGS"};
 
 static Button bAdd    = {52,  98, 216, 48, "ADD CARD"};
 static Button bRemove = {52, 158, 216, 48, "REMOVE CARD"};
 
-// PIN UI
 static Button k1={40,92,70,32,"1"},  k2={125,92,70,32,"2"},  k3={210,92,70,32,"3"};
 static Button k4={40,130,70,32,"4"}, k5={125,130,70,32,"5"}, k6={210,130,70,32,"6"};
 static Button k7={40,168,70,32,"7"}, k8={125,168,70,32,"8"}, k9={210,168,70,32,"9"};
 static Button kDel={40,206,70,32,"DEL"}, k0={125,206,70,32,"0"}, kOk={210,206,70,32,"OK"};
 
-// PIN box area
 static const int PIN_BOX_X=70, PIN_BOX_Y=62, PIN_BOX_W=180, PIN_BOX_H=26;
 
 static void drawPinStars(){
@@ -230,7 +217,6 @@ static void drawPinStars(){
   tft.setFont(nullptr);
 }
 
-// ---------------- Screens ----------------
 static void drawMenu(){
   drawBackground();
   drawTitle("MENU");
@@ -376,7 +362,6 @@ static void showResult(const char* title, const char* line2, uint16_t color, uns
   screen = SCR_RESULT;
 }
 
-// ---------------- REMOVE UI (list of cards) ----------------
 static Button removeRows[AccessControl::MAX_CARDS];
 static char   removeLabels[AccessControl::MAX_CARDS][16]; // "AA BB CC DD"
 
@@ -387,7 +372,6 @@ static void drawRemoveList(){
 
   drawCard(16, 58, 288, 172);
 
-  // header info
   tft.setFont(&FreeSans9pt7b);
   tft.setTextColor(C_SUB);
   tft.setCursor(30, 84);
@@ -397,7 +381,6 @@ static void drawRemoveList(){
   tft.print("/4");
   tft.setFont(nullptr);
 
-  // rows
   int startY = 96;
   int rowH   = 32;
 
@@ -414,28 +397,23 @@ static void drawRemoveList(){
 
     char hex12[12];
     uidToHex(uid, hex12);
-    // label: hex12 already spaced; store as button label
     strncpy(removeLabels[i], hex12, sizeof(removeLabels[i]) - 1);
     removeLabels[i][sizeof(removeLabels[i]) - 1] = 0;
 
     int y = startY + shown * rowH;
 
-    // clickable area
     removeRows[i] = {28, y, 264, 28, removeLabels[i]};
 
-    // draw row "pill"
     uint16_t fill = blend565(C_CARD2, C_BG2, 40);
     tft.fillRoundRect(removeRows[i].x, removeRows[i].y, removeRows[i].w, removeRows[i].h, 12, fill);
     tft.drawRoundRect(removeRows[i].x, removeRows[i].y, removeRows[i].w, removeRows[i].h, 12, blend565(C_STROKE, fill, 120));
 
-    // left: uid
     tft.setFont(&FreeSansBold9pt7b);
     tft.setTextColor(C_TEXT);
     tft.setCursor(removeRows[i].x + 14, removeRows[i].y + 20);
     tft.print(removeLabels[i]);
     tft.setFont(nullptr);
 
-    // right: "X"
     tft.fillCircle(removeRows[i].x + removeRows[i].w - 18, removeRows[i].y + 14, 9, blend565(C_BAD, fill, 120));
     tft.setTextColor(C_BG);
     tft.setFont(&FreeSansBold9pt7b);
@@ -455,7 +433,6 @@ static void drawRemoveList(){
   }
 }
 
-// ---------------- RFID read (4-byte only) ----------------
 static bool readUid4(uint8_t outUid[4]){
   if(!rfid.PICC_IsNewCardPresent()) return false;
   if(!rfid.PICC_ReadCardSerial()) return false;
@@ -473,7 +450,6 @@ static bool readUid4(uint8_t outUid[4]){
   return true;
 }
 
-// ---------------- Secret Admin Area ----------------
 static bool inTitleArea(int x,int y){
   return (y >= 0 && y <= 46 && x >= 90 && x <= 230);
 }
@@ -503,7 +479,6 @@ static void handleSecretAdminTap(int x,int y){
   }
 }
 
-// ---------------- Setup / Loop ----------------
 void setup(){
   Serial.begin(115200);
   SPI.begin(PIN_SCK, PIN_MISO, PIN_MOSI);
@@ -517,7 +492,6 @@ void setup(){
 
   rfid.PCD_Init();
 
-  // ✅ Açılışta direkt SCAN
   screen = SCR_SCAN;
   drawScanLike("Scan your card");
 }
@@ -548,7 +522,7 @@ void loop(){
 
     if(screen == SCR_SCAN){
       if(back){ screen = SCR_MENU; drawMenu(); }
-      else handleSecretAdminTap(x,y); // scan ekranındayken de gizli admin olsun istiyorsan kalsın
+      else handleSecretAdminTap(x,y); 
     }
     else if(screen == SCR_MENU){
       handleSecretAdminTap(x,y);
@@ -618,7 +592,6 @@ void loop(){
     else if(screen == SCR_REMOVE){
       if(back){ screen = SCR_ADMIN; drawAdmin(); }
       else{
-        // Tap a listed card to remove
         for(uint8_t i=0;i<AccessControl::MAX_CARDS;i++){
           if(!accessCtrl.isUsed(i)) continue;
           if(removeRows[i].w == 0) continue;
@@ -641,10 +614,8 @@ void loop(){
     }
   }
 
-  // animation only in scan/add
   if(screen == SCR_SCAN || screen == SCR_ADD) animateScan();
 
-  // RFID logic
   if(screen == SCR_SCAN){
     uint8_t uid[4];
     if(readUid4(uid)){
@@ -656,7 +627,6 @@ void loop(){
       Serial.println(ok ? " -> GRANTED" : " -> DENIED");
 
       showResult(ok ? "GRANTED" : "DENIED", uidText, ok ? C_MINT : C_BAD, 1200, SCR_SCAN);
-      // scan ekranına geri dönsün (sen istersen SCR_MENU de yaparız)
     }
   }
   else if(screen == SCR_ADD){
